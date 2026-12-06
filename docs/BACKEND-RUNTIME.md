@@ -132,6 +132,13 @@ Release backends compile in a Google desktop OAuth client from the repository se
 
 `auth.builtinClient {}` answers `{clientId, clientSecret}`, both empty strings when the build ships none. The UI asks once per account manager on API 9 or newer and validates the answer itself. The user's own client in `credentials.json` always wins, then a client shared from another account, then the shipped one; the backend's Gmail token refresh resolves the same order. Only an absent file, or one naming no usable client, falls back to the shipped client: an unsafe, oversized or malformed file stays an error.
 
+## Native Microsoft 365 reply drafts
+
+The unreleased API step advertises `m365.createReply`. CLI clients can invoke it through
+`omamail call m365.createReply` with a JSON object on stdin. Check the method inventory
+with `omamail info --json`; earlier fork builds also report API 10.
+See the [Microsoft 365 provider notes](providers/m365.md) for the request and recovery contract.
+
 ## Released and unreleased: one step ahead of the pin
 
 Backends ship in batches, not per merge, so `main` may implement an API the pinned

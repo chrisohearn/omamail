@@ -67,6 +67,9 @@ Item {
 
     function init() {
       view.closeDetail()
+      var fixtureDate = new Date(viewController.nowMs)
+      view.visibleMonth = new Date(fixtureDate.getFullYear(), fixtureDate.getMonth(), 1)
+      view.visibleWeek = fixtureDate
       view.setView("week")
     }
 
