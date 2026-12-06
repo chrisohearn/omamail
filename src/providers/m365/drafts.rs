@@ -60,6 +60,21 @@ pub(super) async fn save(request: &Value) -> Result<Value, &'static str> {
     Ok(json!({"saved": true, "warning": warning, "id": id.unwrap_or_default()}))
 }
 
+/// Save a reply draft through the signed-in mailbox's native Graph operation.
+pub(super) async fn create_reply(request: &Value) -> Result<Value, &'static str> {
+    let map = params::object(request, &["accountId", "id", "raw"])?;
+    let account = params::account(map)?;
+    let original = ids::decode(params::text(map, "id")?)?;
+    let mime = send::decode(params::text(map, "raw")?)?;
+    let budget = cancel::limit(cancel::DEADLINE).saturating_sub(GRACE);
+    let id = Graph::new(account)
+        .create_reply(&original, &mime, budget)
+        .await
+        .map_err(save_error)?
+        .ok_or(UNCONFIRMED)?;
+    Ok(json!({"saved": true, "warning": "", "id": id}))
+}
+
 /// What a failed save proves. A refusal for its size is one whatever the status (as on a send); one
 /// that may have reached Graph with no answer that says what came of it (a lost connection or a
 /// deadline after it was written, any other 5xx) may have left a draft behind.
