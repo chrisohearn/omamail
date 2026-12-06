@@ -479,8 +479,10 @@ TestCase {
     compare(composition.service.settings.maxMessages, 17)
     compare(composition.service.notifyNewMail, false)
     compare(composition.service.backendRuntime.bundled, true)
-    compare(composition.service.backendRuntime.requiredApiVersion, 8,
-      "the bundled handshake must accept the released API and its unreleased step")
+    compare(composition.service.backendRuntime.requiredApiVersion, 9,
+      "the bundled handshake must accept the pinned backend's released API")
+    compare(composition.service.backendRuntime.latestApiVersion, 10,
+      "the bundled handshake must also accept the unreleased API step")
     compare(composition.service.backendRuntime.canInstall, false)
     compare(composition.service.backendRuntime.executable, host.backendPath)
     tryCompare(composition.app, "backendUnavailable", true)
