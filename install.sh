@@ -58,7 +58,14 @@ if [ "$uninstall" = 1 ]; then
   rm -rf "$app"
   if [ "$platform" = linux ]; then
     rm -f "$link" "$desktop"
-    rmdir "$destination/share/omamail" 2>/dev/null || true
+    cli="$destination/share/omamail/bin/omamail"
+    if [ -L "$destination/bin/omamail" ] && [ "$(readlink "$destination/bin/omamail")" = "$cli" ]; then
+      rm -f "$destination/bin/omamail"
+    fi
+    if [ -L "$cli" ] && [ "$(readlink "$cli")" = "$app/Omamail" ]; then
+      rm -f "$cli"
+    fi
+    rmdir "$destination/share/omamail/bin" "$destination/share/omamail" 2>/dev/null || true
     remove_qt_app
     refresh_launchers
   fi
@@ -68,7 +75,7 @@ fi
 
 for tool in curl tar awk; do command -v "$tool" >/dev/null || die "Required command missing: $tool"; done
 download() { curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location "$@"; }
-repo=https://github.com/huacnlee/omamail
+repo=https://github.com/chrisohearn/omamail
 if [ "$version" = latest ]; then
   release_url="$(download --output /dev/null --write-out '%{url_effective}' "$repo/releases/latest")"
   version="${release_url##*/}"
@@ -148,6 +155,9 @@ mv -f "$staging/desktop" "$desktop"
 chmod 644 "$desktop"
 ln -sfn "$app/Omamail" "$link"
 remove_qt_app
+mkdir -p "$destination/share/omamail/bin"
+ln -sfn "$app/Omamail" "$destination/share/omamail/bin/omamail"
+ln -sfn "$destination/share/omamail/bin/omamail" "$destination/bin/omamail"
 refresh_launchers
 printf 'Installed %s\nLaunch Omamail from your app launcher, or run %s. It updates itself from then on.\n' "$app" "$link"
 printf '%s\n' 'Linux requires glibc 2.39+, GTK 4.14+ and WebKitGTK 6.0.'

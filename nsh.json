@@ -17,7 +17,7 @@
   },
   "singleInstance": true,
   "updater": {
-    "github": "huacnlee/omamail",
-    "publicKey": "vJ6vbjG1mzuc37ggOPUD9UG+YrvLCNHFMmSpSIyXi9g="
+    "github": "chrisohearn/omamail",
+    "publicKey": "iseFXe3+XfNartKrH+qKqMvkveswsXfw3Jdp5Op+PFE="
   }
 }

@@ -112,6 +112,14 @@ class InstallTest(unittest.TestCase):
     def link(self):
         return self.home / ".local/bin/omamail-app"
 
+    @property
+    def cli(self):
+        return self.app.parent / "bin/omamail"
+
+    @property
+    def command(self):
+        return self.home / ".local/bin/omamail"
+
     def installed_version(self):
         return json.loads((self.app / "nsh/app.json").read_text())["version"]
 
@@ -120,6 +128,8 @@ class InstallTest(unittest.TestCase):
         self.assertIn(message, result.stderr)
         self.assertFalse(self.app.exists())
         self.assertFalse(self.link.exists() or self.link.is_symlink())
+        self.assertFalse(self.cli.is_symlink())
+        self.assertFalse(self.command.is_symlink())
         self.assertFalse(self.desktop.exists())
         self.assertEqual([p.name for p in self.dir.iterdir() if p.name.startswith("omamail-install.")], [])
 
@@ -130,6 +140,12 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(self.installed_version(), "0.13.0")
         self.assertTrue(os.access(self.app / "Omamail", os.X_OK))
         self.assertEqual(os.readlink(self.link), str(self.app / "Omamail"))
+        self.assertEqual(self.cli.readlink(), self.app / "Omamail")
+        self.assertEqual(self.command.readlink(), self.cli)
+        urls = (self.dir / "curl.log").read_text().splitlines()
+        self.assertEqual(len(urls), 3)
+        for url in urls:
+            self.assertTrue(url.startswith("https://github.com/chrisohearn/omamail/releases/"))
         entry = self.desktop.read_text()
         self.assertIn(f'Exec="{self.app}/Omamail"\n', entry)
         self.assertIn(f"Icon={self.app}/{APP_ID}.png\n", entry)
@@ -169,6 +185,8 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((prefix / "share/omamail/Omamail/Omamail").is_file())
         self.assertTrue((prefix / "bin/omamail-app").is_symlink())
+        self.assertEqual((prefix / "bin/omamail").resolve(), prefix / "share/omamail/Omamail/Omamail")
+        self.assertFalse(self.command.is_symlink())
         self.assertTrue((prefix / f"share/applications/{APP_ID}.desktop").is_file())
         self.assertFalse(self.app.exists())
 
@@ -186,7 +204,7 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(self.installed_version(), "0.14.0")
         self.assertEqual(data.read_text(), "mail")
         self.assertEqual(config.read_text(), "[]")
-        self.assertEqual(sorted(p.name for p in self.app.parent.iterdir()), ["Omamail", "cache.db"])
+        self.assertEqual(sorted(p.name for p in self.app.parent.iterdir()), ["Omamail", "bin", "cache.db"])
 
     def test_the_qt_app_is_removed_and_its_accounts_kept(self):
         legacy = self.home / ".local/omamail.app"
@@ -205,19 +223,22 @@ class InstallTest(unittest.TestCase):
         result = self.install()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(legacy.exists())
-        self.assertFalse((bin_dir / "omamail").is_symlink())
+        self.assertEqual((bin_dir / "omamail").resolve(), self.app / "Omamail")
         self.assertFalse((applications / "omamail.desktop").exists())
         self.assertEqual(config.read_text(), "[]")
 
-    def test_an_omamail_link_that_is_not_the_qt_apps_is_left_alone(self):
-        bin_dir = self.home / ".local/bin"
-        bin_dir.mkdir(parents=True)
-        other = self.dir / "elsewhere"
-        other.write_text("someone else's")
-        (bin_dir / "omamail").symlink_to(other)
+    def test_uninstall_leaves_redirected_cli_links_alone(self):
         self.release("0.13.0", linux_files("0.13.0"))
         self.assertEqual(self.install().returncode, 0)
-        self.assertEqual(os.readlink(bin_dir / "omamail"), str(other))
+        other = self.dir / "elsewhere"
+        other.write_text("someone else's")
+        for link in (self.command, self.cli):
+            link.unlink()
+            link.symlink_to(other)
+        self.assertEqual(self.install("--uninstall").returncode, 0)
+        for link in (self.command, self.cli):
+            self.assertEqual(link.readlink(), other)
+        self.assertEqual(other.read_text(), "someone else's")
 
     def test_a_checksum_mismatch_installs_nothing(self):
         self.release("0.13.0", linux_files("0.13.0"), checksum="0" * 64)
@@ -272,6 +293,8 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(self.app.exists())
         self.assertFalse(self.link.is_symlink())
+        self.assertFalse(self.cli.is_symlink())
+        self.assertFalse(self.command.is_symlink())
         self.assertFalse(self.desktop.exists())
         self.assertEqual(data.read_text(), "mail")
         self.assertEqual(self.helper_status(), "missing")
