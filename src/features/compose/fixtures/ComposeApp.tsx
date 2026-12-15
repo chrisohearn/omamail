@@ -15,7 +15,7 @@ function answer(mode: "reply" | "replyAll" | "forward") {
   openCompose({
     accountId,
     replyTo: {
-      accountId, mode, messageId: accountId + "\u001foriginal",
+      accountId, mode, messageId: mode === "replyAll" ? accountId + "\u001foriginal" : "original",
       summary: { from: { email: "ann@example.net" }, to: [{ email: "work@example.org" }], subject: "Plans", messageId: "<plans@example.net>", threadId: "thread" },
       body: "Lunch?",
     },

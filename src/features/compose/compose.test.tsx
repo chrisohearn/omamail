@@ -158,8 +158,8 @@ test("Back on a changed draft asks; Save draft saves through its mailbox", async
   expect(saved[0]!.params.accountId).toBe("jane@example.com");
 });
 
-test("Save draft keeps Microsoft replies in the original mailbox and uses ordinary drafts for forwards", async () => {
-  for (const mode of ["reply", "replyAll", "forward"]) {
+for (const mode of ["reply", "replyAll", "forward"]) {
+  test(`Microsoft drafts: ${mode} saves once through the original mailbox`, async () => {
     const { app, calls } = await start();
     await app.press("id:" + mode);
     await app.waitFor("id:compose");
@@ -172,8 +172,8 @@ test("Save draft keeps Microsoft replies in the original mailbox and uses ordina
     expect(writes).toEqual(mode === "forward"
       ? [{ method: "m365.saveDraft", params: { ...payload, draftId: "" } }]
       : [{ method: "m365.createReply", params: { ...payload, id: "original" } }]);
-  }
-});
+  });
+}
 
 test("an unconfirmed Microsoft reply restores the editor without a second save or send", async () => {
   const calls: Call[] = [];
