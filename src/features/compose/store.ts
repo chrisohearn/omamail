@@ -693,7 +693,7 @@ export function saveAndLeave(force = false) {
     // close() cleared recovery; the record must hold this draft until the save lands.
     revision = saveRecovery(saved);
   }
-  saveProviderDraft(Draft.fieldsForDraft(saved)).then(
+  saveProviderDraft(saved).then(
     (result) => {
       owned(saved.draftAttachments);
       if (openedSignal() || parkedSignal().length > 0) scheduleRecovery();
@@ -750,9 +750,12 @@ function ownerOf(values: { accountId?: string; draftId?: string }): string {
   return owner;
 }
 
-async function saveProviderDraft(values: Draft.DraftFields): Promise<any> {
+async function saveProviderDraft(draft: ComposeDraft): Promise<any> {
+  const values = Draft.fieldsForDraft(draft);
   const accountId = ownerOf(values);
-  if (accountId === "") throw new Error("The mailbox for this draft is unavailable");
+  const original = Draft.isReply(draft.mode) ? draft.replyMessageId : "";
+  const mailbox = Draft.accountOf(original);
+  if (accountId === "" || (mailbox && mailbox !== accountId)) throw new Error("The mailbox for this draft is unavailable");
   const fields = composeFields(values, accountId, true);
   let payload: Record<string, any>;
   try {
@@ -760,7 +763,7 @@ async function saveProviderDraft(values: Draft.DraftFields): Promise<any> {
   } catch {
     throw new Error("Could not prepare this draft");
   }
-  return composeHost().saveDraft(accountId, payload);
+  return composeHost().saveDraft(accountId, payload, Draft.sourceIdOf(original));
 }
 
 // ------------------------------------------------------------------ send
@@ -934,7 +937,7 @@ function restoreParkedDraft(sendId: string, oldest: boolean): boolean {
   // The draft that was open is saved to the provider so it is not lost behind this one.
   const interrupted = interruptedSignal();
   if (interrupted && Draft.meaningful(interrupted)) {
-    saveProviderDraft(Draft.fieldsForDraft(interrupted)).then(
+    saveProviderDraft(interrupted).then(
       () => {
         if (interruptedSignal() !== interrupted) return;
         owned(interrupted.draftAttachments);
