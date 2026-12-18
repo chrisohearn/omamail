@@ -398,6 +398,28 @@ impl Graph {
             .map_err(|fault| fault.code)
     }
 
+    /// `POST /me/messages/{id}/send` for a saved draft, answered `202 Accepted`. Never repeated: what a
+    /// failure proves about the message is `send`'s decision.
+    pub(super) async fn send_draft(&self, graph_id: &str, budget: Duration) -> Result<(), Fault> {
+        let url = url(&["me", "messages", graph_id, "send"], &[]).map_err(|code| Fault {
+            code,
+            status: 0,
+            sent: false,
+        })?;
+        let reply = self
+            .request_within(Mode::RefreshOnly, Method::POST, &url, None, 0, budget)
+            .await?;
+        if reply.status == 202 {
+            Ok(())
+        } else {
+            Err(Fault {
+                code: "m365_bad_response",
+                status: reply.status,
+                sent: true,
+            })
+        }
+    }
+
     /// `POST /me/sendMail` with the MIME, answered `202 Accepted`. Never repeated: what a failure
     /// proves about the message is `send`'s decision.
     pub(super) async fn send_mail(&self, mime: &[u8], budget: Duration) -> Result<(), Fault> {

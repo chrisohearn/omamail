@@ -342,6 +342,14 @@ impl State {
                 }
                 None => missing(),
             },
+            ("POST", ["messages", id, "send"]) => match self.msgs.iter().position(|m| m.id == *id) {
+                Some(at) => {
+                    let draft = self.msgs.remove(at);
+                    self.sent.push(draft.mime);
+                    Resp::status(202)
+                }
+                None => missing(),
+            },
             ("POST", ["sendMail"]) => {
                 self.sent.push(req.body.clone());
                 Resp::status(202)

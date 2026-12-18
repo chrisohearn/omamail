@@ -1,4 +1,4 @@
-//! `m365.send` and `m365.sendAs`.
+//! `m365.send`, `m365.sendDraft` and `m365.sendAs`.
 //!
 //! The message goes out as Microsoft documents "send a message in MIME format": `POST /me/sendMail`,
 //! `Content-Type: text/plain`, the whole MIME message as base64, answered `202 Accepted`; Graph files
@@ -25,7 +25,7 @@ use serde_json::{Value, json};
 
 use super::cancel::{self, guarded_for};
 use super::graph::{Fault, Graph, MESSAGE_TOO_LARGE};
-use super::params;
+use super::{ids, params};
 
 const NOT_ATTEMPTED: &str = "m365_send_not_attempted";
 const REJECTED: &str = "m365_send_rejected";
@@ -86,6 +86,39 @@ async fn deliver(request: &Value, wait: Duration) -> Result<Value, &'static str>
     let sent = guarded_for(account, limit, async {
         let budget = limit.saturating_sub(GRACE);
         Ok(graph.send_mail(&mime, budget).await.map_err(classify))
+    })
+    .await;
+    match sent {
+        Ok(Ok(())) => Ok(json!({"sent": true, "warning": ""})),
+        Ok(Err(code)) => Err(code),
+        // The guard's own deadline fired: the request may have gone out.
+        Err(_) => Err(FAILED),
+    }
+}
+
+/// `m365.sendDraft {accountId, id}` sends a saved draft, a reply from `m365.createReply` included, with
+/// `POST /me/messages/{id}/send`, so Graph keeps its conversation, HTML and attachments. The item is
+/// read first and nothing is sent unless it is a draft (`m365_not_a_draft`). The send is made once and
+/// fails with the codes of `m365.send`; a lookup that fails sent nothing.
+pub(super) async fn send_draft(request: &Value) -> Result<Value, &'static str> {
+    let map = params::object(request, &["accountId", "id"])?;
+    let account = params::account(map)?;
+    let graph_id = ids::decode(params::message_id(map, "id")?)?;
+    let graph = Graph::new(account);
+    let limit = cancel::limit(cancel::DEADLINE);
+    let sent = guarded_for(account, limit, async {
+        let checked = async {
+            let roles = graph.roles(false).await?;
+            match graph.is_draft(&graph_id, &roles).await? {
+                true => Ok(()),
+                false => Err("m365_not_a_draft"),
+            }
+        };
+        if let Err(code) = checked.await {
+            return Ok(Err(code));
+        }
+        let budget = limit.saturating_sub(GRACE);
+        Ok(graph.send_draft(&graph_id, budget).await.map_err(classify))
     })
     .await;
     match sent {

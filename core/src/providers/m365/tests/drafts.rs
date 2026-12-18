@@ -429,3 +429,65 @@ async fn a_large_draft_is_given_longer_to_upload_and_a_small_one_is_not() {
     let saved = ok!(world, "m365.saveDraft", {"raw": sized(1024 * 1024)});
     assert_eq!(saved["id"], oid(77));
 }
+
+#[tokio::test]
+async fn a_saved_reply_is_sent_once_by_graph_in_its_conversation() {
+    isolated!();
+    let world = World::new().await;
+    inbox(&world, 1);
+    let raw = URL_SAFE_NO_PAD.encode(mime());
+    let saved = ok!(world, "m365.createReply", {"id": oid(1), "raw": raw});
+    let sent = ok!(world, "m365.sendDraft", {"id": saved["id"]});
+    assert_eq!(sent, json!({"sent": true, "warning": ""}));
+    let draft = world.fake.state().sent.clone();
+    assert_eq!(draft, [mime()]);
+    let sends: Vec<_> = writes(&world)
+        .into_iter()
+        .filter(|w| w.ends_with("/send"))
+        .collect();
+    assert_eq!(sends.len(), 1);
+    assert!(sends[0].starts_with("POST /v1.0/me/messages/"));
+    assert!(!world.fake.graph().iter().any(|r| r.path.ends_with("sendMail")));
+}
+
+#[tokio::test]
+async fn a_message_that_is_not_a_draft_is_never_sent() {
+    isolated!();
+    let world = World::new().await;
+    inbox(&world, 1);
+    assert_eq!(err!(world, "m365.sendDraft", {"id": oid(1)}), "m365_not_a_draft");
+    assert_eq!(err!(world, "m365.sendDraft", {"id": "1:Inbox"}), "invalid_params");
+    assert!(!writes(&world).iter().any(|w| w.ends_with("/send")));
+    assert!(world.fake.state().sent.is_empty());
+}
+
+#[tokio::test]
+async fn a_draft_send_refreshes_an_expired_token_once_and_is_otherwise_never_repeated() {
+    isolated!();
+    let world = World::new().await;
+    inbox(&world, 1);
+    world.fake.state().add(5, Role::Drafts, "Draft");
+    world.fake.hook(|req| {
+        (req.path.ends_with("/send") && req.header("authorization") == Some("Bearer access-1"))
+            .then(|| Resp::status(401))
+    });
+    ok!(world, "m365.sendDraft", {"id": oid(5)});
+    let sends = |w: &World| writes(w).iter().filter(|x| x.ends_with("/send")).count();
+    assert_eq!(sends(&world), 2);
+    assert_eq!(world.fake.state().sent.len(), 1);
+
+    world.fake.state().add(6, Role::Drafts, "Draft");
+    let mut total = 2;
+    for (status, code) in [
+        (401, "m365_send_not_attempted"),
+        (403, "m365_send_rejected"),
+        (404, "m365_send_rejected"),
+        (500, "m365_send_failed"),
+    ] {
+        world.fake.hook(move |req| req.path.ends_with("/send").then(|| Resp::status(status)));
+        assert_eq!(err!(world, "m365.sendDraft", {"id": oid(6)}), code, "{status}");
+        total += if status == 401 { 2 } else { 1 };
+        assert_eq!(sends(&world), total, "{status} was repeated");
+    }
+    assert_eq!(world.fake.state().sent.len(), 1);
+}
