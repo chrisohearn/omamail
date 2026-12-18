@@ -90,6 +90,9 @@ jobs:
           tar -xzf "$work/nsh.tar.gz" -C "$HOME"
           echo "$HOME/nsh/bin" >> "$GITHUB_PATH"
       - run: nsh --version
+      # Keep the app build on the module's nsh-core: icon packages accept any
+      # newer release, which does not compile beside it.
+      - run: for d in .nsh/rust .nsh/rust-describe; do mkdir -p "$d"; cp ext/omamail-native/Cargo.lock "$d/"; done
       - run: nsh check
       - run: node scripts/check-keys.ts
       - run: node scripts/check-native-members.ts

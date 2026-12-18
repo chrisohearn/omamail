@@ -151,6 +151,8 @@ jobs:
             cargo test --locked
             cargo clean
           )
+          # One nsh-core for the app and its icon packages (see ci.yml).
+          for d in .nsh/rust .nsh/rust-describe; do mkdir -p "$d"; cp ext/omamail-native/Cargo.lock "$d/"; done
           nsh check
           node scripts/check-keys.ts
           node scripts/check-native-members.ts
@@ -210,6 +212,7 @@ jobs:
       - name: Package Linux and run the bundled CLI without a display
         run: |
           set -euo pipefail
+          for d in .nsh/rust .nsh/rust-describe; do mkdir -p "$d"; cp ext/omamail-native/Cargo.lock "$d/"; done
           nsh package --target linux
           archive="omamail-$VERSION-$PLATFORM.tar.gz"
           mv ".nsh/out/Omamail-$VERSION-$PLATFORM.tar.gz" "$archive"
