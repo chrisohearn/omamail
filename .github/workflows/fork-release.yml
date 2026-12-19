@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  NSH_VERSION: ${{ vars.NSH_VERSION || 'v0.9.0' }}
+  NSH_VERSION: ${{ vars.NSH_VERSION || 'v0.10.0' }}
 
 defaults:
   run:
@@ -222,7 +222,7 @@ jobs:
           cd "$smoke"
           ln -s "$PWD/Omamail/Omamail" omamail
           env -u DISPLAY -u WAYLAND_DISPLAY ./omamail info --json > info.json
-          jq -e '.methods | index("m365.browserBegin") != null and index("m365.createReply") != null' info.json
+          jq -e '.methods | index("m365.browserBegin") != null and index("m365.createReply") != null and index("m365.sendDraft") != null' info.json
       - uses: actions/upload-artifact@v4
         with:
           name: omamail-${{ matrix.platform }}
