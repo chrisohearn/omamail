@@ -240,11 +240,19 @@ impl Sync {
                 Ok(json!({"estimate":estimate,"messages":messages}))
             })
         }));
+        sync.install_preload(std::env::var_os("OMAMAIL_PRELOAD").as_deref(), warm);
         let inner = Arc::get_mut(&mut sync.inner).unwrap();
-        inner.warm = Some(warm);
         inner.push = Some(Arc::new(provider_push));
         sync.watch_registry = true;
         sync
+    }
+
+    /// `OMAMAIL_PRELOAD=0` turns background warming off for this process, for
+    /// callers that only read counts. Any other value, or none, keeps it on.
+    fn install_preload(&mut self, setting: Option<&std::ffi::OsStr>, warm: preload::Warm) {
+        if setting != Some(std::ffi::OsStr::new("0")) {
+            Arc::get_mut(&mut self.inner).unwrap().warm = Some(warm);
+        }
     }
 
     pub(crate) fn with_checker(check: Check) -> Self {
@@ -1133,6 +1141,70 @@ mod preload_tests {
         }
         assert_eq!(calls.load(Ordering::SeqCst), 1);
         sync.shutdown().await;
+    }
+    #[tokio::test]
+    async fn opting_out_never_warms_while_updates_keep_flowing() {
+        let revision = Arc::new(AtomicUsize::new(1));
+        let calls = Arc::new(AtomicUsize::new(0));
+        let mut sync = Sync::with_checker(Arc::new({
+            let revision = revision.clone();
+            move |_, _| {
+                let n = revision.load(Ordering::SeqCst);
+                Box::pin(async move { Ok(json!({"estimate":n,"messages":[{"id":n}]})) })
+            }
+        }));
+        sync.install_preload(
+            Some("0".as_ref()),
+            Arc::new({
+                let calls = calls.clone();
+                move |_, _, _| {
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    Box::pin(async { Ok(()) })
+                }
+            }),
+        );
+        let mut events = sync.subscribe();
+        sync.watch("one".into(), "unread".into(), 30).await.unwrap();
+        // Initial, changed, then unchanged. A preload job is created before the
+        // update is published, so its absence here needs no timing allowance.
+        for (step, expected) in [1, 2, 2].into_iter().enumerate() {
+            if step > 0 {
+                revision.store(expected, Ordering::SeqCst);
+                sync.call("mail.check", &json!({"accountId":"one"}))
+                    .await
+                    .unwrap();
+            }
+            let update = tokio::time::timeout(Duration::from_secs(2), events.recv())
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(update.value["params"]["estimate"], expected);
+            assert!(
+                sync.inner.state.lock().unwrap().watches["one"]
+                    .preload
+                    .is_none()
+            );
+        }
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+        sync.shutdown().await;
+    }
+    #[test]
+    fn only_exactly_zero_turns_preload_off() {
+        for (setting, installed) in [
+            (None, true),
+            (Some(""), true),
+            (Some("1"), true),
+            (Some("00"), true),
+            (Some("false"), true),
+            (Some("0"), false),
+        ] {
+            let mut sync = Sync::with_checker(Arc::new(|_, _| Box::pin(std::future::pending())));
+            sync.install_preload(
+                setting.map(std::ffi::OsStr::new),
+                Arc::new(|_, _, _| Box::pin(async { Ok(()) })),
+            );
+            assert_eq!(sync.inner.warm.is_some(), installed, "{setting:?}");
+        }
     }
     #[tokio::test]
     async fn changed_mail_and_replacement_cancel_old_preload_before_any_commit() {
