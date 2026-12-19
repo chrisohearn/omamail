@@ -447,6 +447,14 @@ async fn a_saved_reply_is_sent_once_by_graph_in_its_conversation() {
         .collect();
     assert_eq!(sends.len(), 1);
     assert!(sends[0].starts_with("POST /v1.0/me/messages/"));
+    // Graph answers a POST with no length with 411, and nothing is sent.
+    assert!(
+        world
+            .fake
+            .graph()
+            .iter()
+            .any(|r| r.path.ends_with("/send") && r.header("content-length") == Some("0"))
+    );
     assert!(!world.fake.graph().iter().any(|r| r.path.ends_with("sendMail")));
 }
 
