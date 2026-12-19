@@ -436,6 +436,11 @@ impl Graph {
                     .request(method.clone(), url.clone())
                     .header(header::AUTHORIZATION, bearer)
                     .header("Prefer", "IdType=\"ImmutableId\"");
+                // Graph refuses a POST that names no length (411), and none is written for an
+                // empty one unless asked.
+                if method == Method::POST && body.is_none() {
+                    request = request.header(header::CONTENT_LENGTH, "0");
+                }
                 if let Some((kind, bytes)) = body {
                     request = request
                         .header(header::CONTENT_TYPE, kind)
