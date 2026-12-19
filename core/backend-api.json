@@ -205,6 +205,7 @@
     "m365.send",
     "m365.saveDraft",
     "m365.createReply",
+    "m365.sendDraft",
     "m365.deleteDraft",
     "m365.sendAs",
     "m365.invalidate",
@@ -1538,6 +1539,18 @@
       }
     },
     {
+      "name": "Microsoft 365 sends a saved draft only by a Graph message id",
+      "method": "m365.sendDraft",
+      "params": {
+        "accountId": "m365:sender@example.org",
+        "id": "1:Drafts"
+      },
+      "errorCode": -32602,
+      "equals": {
+        "message": "Invalid params"
+      }
+    },
+    {
       "name": "Microsoft 365 deletes a draft only by an id of its own",
       "method": "m365.deleteDraft",
       "params": {
@@ -1695,11 +1708,13 @@
     "methods": [
       "m365.browserBegin",
       "m365.createReply",
+      "m365.sendDraft",
       "gmail.threadDrafts"
     ],
     "cases": [
       "Microsoft 365 browser sign-in refuses a privileged callback port",
       "Microsoft 365 creates a reply draft only by a Graph message id",
+      "Microsoft 365 sends a saved draft only by a Graph message id",
       "IMAP message reads expire legacy UIDs before opening a mailbox"
     ]
   }
