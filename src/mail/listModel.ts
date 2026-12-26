@@ -512,12 +512,35 @@ export function reloadLimit(pageSize: number, loadedDepth: number): number {
 
 /** The rows whose request failed, put back where they were. */
 export function restoreRows<T extends { id: string }>(current: readonly T[], before: readonly T[], failedIds: readonly string[]): T[] {
-  const now = Array.isArray(current) ? current.slice() : [];
+  const live = Array.isArray(current) ? current : [];
   const was = Array.isArray(before) ? before : [];
-  const ids = Array.isArray(failedIds) ? failedIds : [];
+  if (!was.length || !Array.isArray(failedIds) || !failedIds.length) return live.slice();
+  const failed = new Set(failedIds);
+
+  // Usually the surviving rows are still in order. Merge a batch in one pass
+  // instead of searching the growing list for each missing row's successor.
+  if (failed.size > 1) {
+    const seen = new Set<string>();
+    const restored: T[] = [];
+    let next = 0;
+    for (const row of was) {
+      const id = row?.id;
+      if (typeof id !== "string") break;
+      seen.add(id);
+      const present = live[next]?.id === id;
+      if (failed.has(id)) restored.push(row);
+      else if (present) restored.push(live[next]);
+      if (present) next++;
+    }
+    if (seen.size === was.length && next === live.length) return restored;
+  }
+
+  // For a single row, duplicate ids, arrivals or reordering, anchor each
+  // insertion to the next row that is still present.
+  const now = live.slice();
   for (let i = 0; i < was.length; i++) {
     const row = was[i];
-    if (!row || !ids.includes(String(row.id))) continue;
+    if (!row || !failed.has(String(row.id))) continue;
     const at = indexById(now, row.id);
     if (at >= 0) { now[at] = row; continue; }
     let insertAt = now.length;
