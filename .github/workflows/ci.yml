@@ -72,6 +72,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      # rust-cache includes .cargo/config.toml in its key. Set up the shared
+      # build directory and development profile before it looks for a match.
+      - name: Share Cargo builds between NSH and the native tests
+        run: |
+          mkdir -p .cargo
+          cat >> .cargo/config.toml <<'EOF'
+          [build]
+          target-dir = "target"
+
+          [profile.dev.package."*"]
+          opt-level = 0
+          debug = "line-tables-only"
+          EOF
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           workspaces: |
