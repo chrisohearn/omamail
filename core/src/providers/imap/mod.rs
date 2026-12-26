@@ -1009,5 +1009,13 @@ async fn send(p: &Value, phase: &mut SendPhase) -> Result<Value> {
         _ => Err("smtp_delivery_unknown"),
     }
 }
+/// The mailbox cache and connection pool are process-wide and keyed by the
+/// settings. Tests share the process and can be handed the same local port, so
+/// each fake account gets settings of its own.
+#[cfg(test)]
+pub(crate) fn fixture_id() -> usize {
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+}
 #[cfg(test)]
 mod tests;

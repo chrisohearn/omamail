@@ -581,7 +581,7 @@ async fn smtp_worker_uses_the_wire_phase_at_its_deadline_and_final_reply() {
         let smtp = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let imap = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let params = json!({"settings":{"smtpHost":"127.0.0.1","smtpPort":smtp.local_addr().unwrap().port(),
-            "imapHost":"127.0.0.1","imapPort":imap.local_addr().unwrap().port(),"username":"sender@example.org","insecure":true,"testPlaintext":true},
+            "imapHost":"127.0.0.1","imapPort":imap.local_addr().unwrap().port(),"username":"sender@example.org","insecure":true,"testPlaintext":true,"fixture":crate::providers::imap::fixture_id()},
             "credential":"sender@example.org:password","raw":URL_SAFE_NO_PAD.encode(b"From: sender@example.org\r\nTo: one@example.org\r\n\r\nhello")});
         let outbox = Outbox::with_phased_executor(
             Arc::new(move |_, phase| {

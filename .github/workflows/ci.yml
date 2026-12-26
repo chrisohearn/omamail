@@ -3,7 +3,9 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    # The default branch too: a PR can restore a build cache saved there,
+    # never one saved by another PR.
+    branches: [main, revotech]
 
 permissions:
   contents: read
@@ -29,6 +31,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
+          # Only the default branch saves; PR caches would push its own out
+          # of the repository's 10 GB.
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
           workspaces: core
       - uses: actions/setup-python@v5
         with:
@@ -54,6 +59,9 @@ jobs:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
+          # Only the default branch saves; PR caches would push its own out
+          # of the repository's 10 GB.
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
           workspaces: ext/omamail-native
       - run: cargo fmt --check -p omamail-native
       - run: cargo clippy --locked --all-targets -- -D warnings
@@ -74,9 +82,16 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
+          # Only the default branch saves; PR caches would push its own out
+          # of the repository's 10 GB.
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+          # nsh generates its workspace in .nsh/rust and builds it into the
+          # app's own target/, not .nsh/rust/target.
           workspaces: |
             ext/omamail-native
-            .nsh/rust
+            .nsh/rust -> ../../target
+          # A saved key is never written again, so a new nsh needs a new one.
+          key: nsh-${{ env.NSH_VERSION }}
       # The drift checks are TypeScript run by Node directly (23.6+).
       - uses: actions/setup-node@v4
         with:
@@ -122,6 +137,9 @@ jobs:
           targets: ${{ matrix.targets }}
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
+          # Only the default branch saves; PR caches would push its own out
+          # of the repository's 10 GB.
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
           workspaces: core
           key: mobile-${{ matrix.name }}
       - name: Use the Android NDK toolchain
@@ -153,6 +171,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
+          # Only the default branch saves; PR caches would push its own out
+          # of the repository's 10 GB.
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
           workspaces: core
       - uses: actions/setup-node@v4
         with:
@@ -160,7 +181,8 @@ jobs:
       - run: cargo test --locked --lib
       # The integration tests (tests/*.rs, cli included), as main ran them:
       # integration-test-credentials keeps them off the runner's keyring.
-      - run: cargo test --locked --no-default-features --features standalone,integration-test-credentials --tests
+      # The library's unit tests ran above, so they are not selected again.
+      - run: cargo test --locked --no-default-features --features standalone,integration-test-credentials --bins --test '*'
       # The assistant's job bridge against fake agent CLIs, driving the native
       # worker the binary runs (target/debug/omamail, built here with default
       # features).

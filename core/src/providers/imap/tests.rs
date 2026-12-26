@@ -103,7 +103,7 @@ async fn bridge_tls_refuses_buffered_plaintext_before_writing() {
     assert!(received.is_empty());
 }
 pub(super) fn params(port: u16) -> Value {
-    json!({"settings":{"imapHost":"127.0.0.1","imapPort":port,"username":"synthetic","insecure":true,"testPlaintext":true},"credential":"synthetic:password","folder":"INBOX","uidValidity":1,"commands":["UID FETCH 1 (UID BODY.PEEK[])"]})
+    json!({"settings":{"imapHost":"127.0.0.1","imapPort":port,"username":"synthetic","insecure":true,"testPlaintext":true,"fixture":crate::providers::imap::fixture_id()},"credential":"synthetic:password","folder":"INBOX","uidValidity":1,"commands":["UID FETCH 1 (UID BODY.PEEK[])"]})
 }
 #[tokio::test]
 async fn literal_bytes_cannot_forge_tagged_completion() {

@@ -132,7 +132,7 @@ async fn large_account_scan_is_parallel_bounded_and_pages_reuse_snapshot() {
         }
     });
     let mut p = json!({"settings":{"imapHost":"127.0.0.1","imapPort":port,
-        "username":"synthetic","insecure":true,"testPlaintext":true},
+        "username":"synthetic","insecure":true,"testPlaintext":true,"fixture":crate::providers::imap::fixture_id()},
         "credential":"synthetic:secret","query":"search:ALL","limit":2,"requestToken":"large-account"});
     let mut rounds = 0;
     let first = loop {
@@ -256,7 +256,7 @@ async fn sparse_match_fetches_fit_a_server_capping_each_argument_at_4096_bytes()
         }
     });
     let mut p = json!({"settings":{"imapHost":"127.0.0.1","imapPort":port,
-        "username":"synthetic","insecure":true,"testPlaintext":true},
+        "username":"synthetic","insecure":true,"testPlaintext":true,"fixture":crate::providers::imap::fixture_id()},
         "credential":"synthetic:sparse","query":"search:ALL","limit":2,"requestToken":"sparse"});
     let mut method = "imap.list";
     let result = loop {
@@ -450,7 +450,7 @@ async fn generic_all_server_lists_each_message_once_and_verifies_exclusions() {
         }
     });
     let mut p = json!({"settings":{"imapHost":"127.0.0.1","imapPort":port,
-        "username":"synthetic","insecure":true,"testPlaintext":true},
+        "username":"synthetic","insecure":true,"testPlaintext":true,"fixture":crate::providers::imap::fixture_id()},
         "credential":"synthetic:generic","query":"search:ALL","limit":10,"requestToken":"generic-all"});
     let mut method = "imap.list";
     let result = loop {
@@ -630,7 +630,7 @@ async fn cancelled_parallel_scan_closes_every_busy_socket() {
         }
     });
     let mut p = json!({"settings":{"imapHost":"127.0.0.1","imapPort":port,
-        "username":"synthetic","insecure":true,"testPlaintext":true},
+        "username":"synthetic","insecure":true,"testPlaintext":true,"fixture":crate::providers::imap::fixture_id()},
         "credential":"synthetic:secret","query":"search:ALL","requestToken":"cancel-parallel"});
     let boxes = parse_folders(
         b"* LIST () \"/\" A\r\n* LIST () \"/\" B\r\n* LIST () \"/\" C\r\n* LIST () \"/\" D\r\n",
