@@ -55,7 +55,7 @@ impl Server {
             state,
             task,
             params: json!({"settings":{"imapHost":"127.0.0.1","imapPort":port,
-            "username":"synthetic","insecure":true,"testPlaintext":true},
+            "username":"synthetic","insecure":true,"testPlaintext":true,"fixture":crate::providers::imap::fixture_id()},
             "credential":"synthetic:secret","query":"search:ALL","limit":2,"requestToken":"paging"}),
         }
     }
