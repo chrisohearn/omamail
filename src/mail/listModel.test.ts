@@ -65,6 +65,14 @@ test("a page of checked messages keeps selection order without a list scan per i
   expect(reads).toBeLessThan(10 * page.length);
   expect(selected).toEqual([page[49], ...page]);
   expect(selected[1]).toBe(page[0]);
+
+  // Even one full scan is unnecessary when every checked row is near the top.
+  reads = 0;
+  const first = { id: "1" };
+  const nearTop = m.summariesById([first, ...page], ["9", ...ids.slice(1, 10)]);
+  expect(reads).toBeLessThan(page.length);
+  expect(nearTop).toEqual([page[9], first, ...page.slice(2, 10)]);
+  expect(nearTop[1]).toBe(first);
 });
 
 test("what survives an action in each view", () => {

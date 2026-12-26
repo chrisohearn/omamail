@@ -127,11 +127,24 @@ export function summariesById<T extends { id: string }>(list: readonly T[], ids:
     return out;
   }
 
-  // Walk backwards so the first listed row wins, just as in indexById.
-  const byId = new Map<string, T>();
-  for (let i = list.length - 1; i >= 0; i--) {
-    const row = list[i];
-    if (row) byId.set(row.id, row);
+  const byId = new Map<string, T | null>();
+  if (ids.length <= list.length / 5) {
+    // Only index the requested ids. A null entry still needs its first match.
+    for (const id of ids) byId.set(id, null);
+    let remaining = byId.size;
+    for (const row of list) {
+      if (!row) continue;
+      const id = row.id;
+      if (byId.get(id) !== null) continue;
+      byId.set(id, row);
+      if (--remaining === 0) break;
+    }
+  } else {
+    // For large selections, index all rows backwards so the first match wins.
+    for (let i = list.length - 1; i >= 0; i--) {
+      const row = list[i];
+      if (row) byId.set(row.id, row);
+    }
   }
   for (const id of ids) {
     const row = byId.get(id);
