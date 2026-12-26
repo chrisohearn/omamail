@@ -158,6 +158,31 @@ test("failed rows go back where they were", () => {
   expect(ids(m.restoreRows(after, before, []))).toEqual(["a", "d"]);
 });
 
+test("restoring a batch keeps newer rows and leaves successful removals out", () => {
+  const before = ["a", "b", "c", "d", "e"].map((id) => ({ id, unread: true }));
+  const current = ["b", "d"].map((id) => ({ id, unread: false }));
+  const restored = m.restoreRows(current, before, ["e", "a", "b", "a"]);
+  expect(restored).toEqual([before[0], before[1], current[1], before[4]]);
+  expect(current[0].unread).toBe(false);
+});
+
+test("restoring a batch anchors to the next surviving row even after a list change", () => {
+  const before = ["a", "b", "c", "d"].map((id) => ({ id }));
+  const current = [{ id: "new" }, { id: "d" }, { id: "b" }];
+  expect(m.restoreRows(current, before, ["a", "c"])).toEqual([current[0], before[2], current[1], before[0], current[2]]);
+  const repeated = { id: "a", unread: true };
+  expect(m.restoreRows([], [before[0], before[1], repeated], ["a", "b"])).toEqual([before[1], repeated]);
+});
+
+test("undoing a full page does not repeatedly search the rows being restored", () => {
+  let reads = 0;
+  const ids = Array.from({ length: 50 }, (_, i) => String(i));
+  const before = ids.map((id) => ({ get id() { reads++; return id; } }));
+  const restored = m.restoreRows([], before, ids);
+  expect(reads).toBeLessThan(10 * ids.length);
+  expect(restored.map((row) => row.id)).toEqual(ids);
+});
+
 test("reload depth follows the paging", () => {
   expect(m.reloadLimit(25, 0)).toBe(25);
   expect(m.reloadLimit(25, 50)).toBe(50);
