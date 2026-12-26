@@ -147,10 +147,6 @@ export function ownerOf(id: string): { accountId: string; sourceId: string } {
   return { accountId: app.accountId(), sourceId: String(id ?? "") };
 }
 
-function rowsOf(ids: readonly string[]): Summary[] {
-  return M.summariesById(untracked(() => messagesSignal()), ids);
-}
-
 // ------------------------------------------------------------------ queries
 
 async function resolveQuery(account: AccountRef): Promise<string> {
@@ -387,11 +383,12 @@ function serialized<T>(accountId: string, work: () => Promise<T>): Promise<T> {
   return next;
 }
 
-/** What a key or the batch bar acts on: the checked rows, else the cursor's (App.qml actionIds). */
+/** What a key or the batch bar acts on: the checked rows, else the cursor's (App.qml actionIds).
+ * A tracked read: an action wraps it in `untracked`. */
 function defaultTargets(): string[] {
-  const checked = untracked(() => app.checked());
+  const checked = app.checked();
   if (checked.length > 0) return checked.slice();
-  const id = untracked(() => app.cursorId() || app.selectedId());
+  const id = app.cursorId() || app.selectedId();
   return id === "" ? [] : [id];
 }
 
@@ -412,7 +409,7 @@ export interface ActOptions {
  * the rows change at once, a failure puts the failed ones back, success
  * offers Undo where the verb has an inverse. False when nothing was sent. */
 export function act(action: string, ids?: readonly string[], options: ActOptions = {}): boolean {
-  const reached = ids && ids.length > 0 ? ids.slice() : defaultTargets();
+  const reached = ids && ids.length > 0 ? ids.slice() : untracked(defaultTargets);
   if (reached.length === 0) return false;
   const groups = untracked(() => app.unified())
     ? groupByAccount(reached).map((g) => ({ accountId: g.accountId, ids: g.ids.map((id) => unifiedId(g.accountId, id)) }))
@@ -621,12 +618,13 @@ export async function openWebInbox() {
   }
 }
 
-/** The verb a slot key asks for over the rows it reaches (`e`, `d`, `s`). */
+/** The verb a slot key asks for over the rows it reaches (`e`, `d`, `s`).
+ * Reactive, so a label drawn from it follows the selection and the rows. */
 export function keyAction(slot: "archive" | "trash" | "star", ids?: readonly string[]): string {
   const reached = ids && ids.length > 0 ? ids.slice() : defaultTargets();
-  const rows = rowsOf(reached);
+  const rows = M.summariesById(messagesSignal(), reached);
   if (slot === "star") return M.starActionFor(rows);
-  return M.keyActionFor(slot, rows, untracked(() => listView()));
+  return M.keyActionFor(slot, rows, listView());
 }
 
 /** Runs a slot key: archive / trash / star with their inverses where done. */

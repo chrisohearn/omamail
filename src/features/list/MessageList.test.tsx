@@ -23,11 +23,11 @@ const DRAFT = {
   bodyText: "Saved body",
 };
 
-type Options = { failModify?: boolean; unread?: number[]; provider?: "imap" | "outlook"; gmail?: "only" | "mixed" };
+type Options = { failModify?: boolean; unread?: number[]; provider?: "imap" | "outlook"; gmail?: "only" | "mixed"; rows?: ReturnType<typeof resource>[] };
 
 function backend(options: Options = {}) {
   const calls: { method: string; params: any }[] = [];
-  const rows = [1, 2, 3].map((n) => resource(n, options.unread ? { unread: options.unread.includes(n) } : {}));
+  const rows = options.rows ?? [1, 2, 3].map((n) => resource(n, options.unread ? { unread: options.unread.includes(n) } : {}));
   const gmailRow = resource(0, { id: "gmail1", subject: "Recent Gmail message", unread: false });
   const primary = { ...ACCOUNT, provider: options.provider ?? ACCOUNT.provider };
   const accounts = options.gmail === "only" ? [GMAIL] : options.gmail === "mixed" ? [GMAIL, primary] : [primary];
@@ -192,6 +192,28 @@ test("Ctrl+A checks every loaded row and the batch bar acts on all of them", asy
   expect(modify.params.removeLabelIds).toEqual(["UNREAD"]);
   await app.keyboard.press("escape");
   await app.waitFor("text:3 selected", { state: "gone" });
+});
+
+test("after a refresh the batch bar offers Unstar for only the remaining checked messages", async () => {
+  const rows = Array.from({ length: 50 }, (_, i) => resource(i + 1, { starred: i > 0 }));
+  const { app, calls } = await start({ rows });
+  await app.keyboard.press("ctrl+a");
+  await app.waitFor("text:50 selected");
+  const bar = "label:Actions on the selection >> ";
+  expect(app.shows(bar + "label:Star")).toBe(true);
+
+  // The only unstarred message leaves. Its replacement was never checked.
+  const remaining = rows.slice(1).map((row) => row.id);
+  rows[0] = resource(51);
+  await app.keyboard.press("F5");
+  await app.waitFor("text:Subject 51");
+  await app.waitFor("text:49 selected");
+  expect(app.shows(bar + "label:Unstar")).toBe(true);
+  await app.press(bar + "label:Unstar");
+  await app.waitFor("text:49 messages unstarred");
+  expect(calls.filter((c) => c.method === "imap.modify").map((c) => c.params)).toEqual([
+    { accountId: "imap:" + ACCOUNT.email, ids: remaining, addLabelIds: [], removeLabelIds: ["STARRED"] },
+  ]);
 });
 
 test("opening an unread row marks it read at once, before the reader has its body", async () => {

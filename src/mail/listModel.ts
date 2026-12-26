@@ -116,10 +116,39 @@ export function allIds(list: readonly { id: string }[] | null | undefined): stri
 }
 
 export function summariesById<T extends { id: string }>(list: readonly T[], ids: readonly string[]): T[] {
+  if (!Array.isArray(list) || !Array.isArray(ids)) return [];
   const out: T[] = [];
-  for (const id of Array.isArray(ids) ? ids : []) {
-    const at = indexById(list, id);
-    if (at >= 0) out.push(list[at]);
+  // For a few checks, direct searches cost less than indexing the whole list.
+  if (ids.length <= 8) {
+    for (const id of ids) {
+      const at = indexById(list, id);
+      if (at >= 0) out.push(list[at]);
+    }
+    return out;
+  }
+
+  const byId = new Map<string, T | null>();
+  if (ids.length <= list.length / 5) {
+    // Only index the requested ids. A null entry still needs its first match.
+    for (const id of ids) byId.set(id, null);
+    let remaining = byId.size;
+    for (const row of list) {
+      if (!row) continue;
+      const id = row.id;
+      if (byId.get(id) !== null) continue;
+      byId.set(id, row);
+      if (--remaining === 0) break;
+    }
+  } else {
+    // For large selections, index all rows backwards so the first match wins.
+    for (let i = list.length - 1; i >= 0; i--) {
+      const row = list[i];
+      if (row) byId.set(row.id, row);
+    }
+  }
+  for (const id of ids) {
+    const row = byId.get(id);
+    if (row && row.id === id) out.push(row);
   }
   return out;
 }
