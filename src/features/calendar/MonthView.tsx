@@ -6,7 +6,7 @@
 // cell shows where the event lands ("Move to Tue 24 Nov · 09:30"), and the
 // write goes through the normal reschedule path, which asks before mailing
 // guests. A press without movement opens the event; Escape cancels a drag.
-import { Text, View, createAnimatedValue, effect, reduceMotion, signal } from "nsh";
+import { Text, View, computed, createAnimatedValue, effect, reduceMotion, signal } from "nsh";
 import * as Calendar from "../../mail/calendar/calendar";
 import { formatDate, WEEKDAYS } from "../../mail/calendar/format";
 import { CLASS, HoverCard, Icon, LINE, cx, TEXT, sizedBox, TYPE, scaled } from "../../ui";
@@ -174,12 +174,11 @@ function MonthCell(props: {
   onDragStart: (event: CalendarEvent, page: { x: number; y: number }, index: number) => void;
 }) {
   const today = () => props.day.isoDate === view.todayIso();
-  const events = () => (Calendar.eventsOnDay(controller.events(), props.day) as CalendarEvent[])
-    .filter((event) => !Calendar.spansMultipleDays(event));
-  const all = () => Calendar.eventsOnDay(controller.events(), props.day) as CalendarEvent[];
+  const all = computed(() => Calendar.eventsOnDay(controller.events(), props.day));
+  const events = computed(() => all().filter((event) => !Calendar.spansMultipleDays(event)));
   const available = () => props.height - CELL_HEAD() - props.lanes * (ROW() + GAP) - 4;
   const limit = () => Calendar.monthEventLimit(available(), ROW(), GAP, OVERFLOW(), events().length) as number;
-  const shown = () => events().slice(0, limit());
+  const shown = computed(() => events().slice(0, limit()));
   // Spanning events are drawn as bars in their lanes, so only the day's own
   // events can be left out.
   const hidden = () => events().length - shown().length;

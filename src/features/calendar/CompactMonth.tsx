@@ -3,7 +3,7 @@
 // it, as a phone's calendar shows a month. A tap chooses a day; its events
 // open as in the agenda. The chosen day is the view's visible day, so Day
 // view and Today keep it. The wide month (MonthView) is unchanged.
-import { Scroll, Text, View } from "nsh";
+import { Scroll, Text, View, computed } from "nsh";
 import * as Calendar from "../../mail/calendar/calendar";
 import { formatDate, WEEKDAYS } from "../../mail/calendar/format";
 import { CLASS, FILL, LINE, cx, scaled, TEXT, TYPE } from "../../ui";
@@ -28,10 +28,10 @@ export function CompactMonth() {
   const weeks = () => Math.max(1, Math.ceil(days().length / 7));
   const chosenIso = () => Calendar.isoDate(new Date(view.visibleWeek())) as string;
   const chosen = () => days().find((day) => day.isoDate === chosenIso()) ?? null;
-  const chosenEvents = () => {
+  const chosenEvents = computed(() => {
     const day = chosen();
-    return day ? (Calendar.eventsOnDay(controller.events(), day) as CalendarEvent[]).slice().sort(Calendar.compareEvents) : [];
-  };
+    return day ? Calendar.eventsOnDay(controller.events(), day) : [];
+  });
   return (
     <View testID="calendar-month" class="flex-1">
       <View testID="calendar-month-grid" class="border-b border-border px-1 pb-1">
@@ -79,7 +79,7 @@ export function CompactMonth() {
 
 function DayCell(props: { day: Day; chosen: boolean }) {
   const today = () => props.day.isoDate === view.todayIso();
-  const events = () => Calendar.eventsOnDay(controller.events(), props.day) as CalendarEvent[];
+  const events = computed(() => Calendar.eventsOnDay(controller.events(), props.day));
   const count = () => events().length;
   return (
     <View
