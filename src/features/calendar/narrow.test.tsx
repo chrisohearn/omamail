@@ -75,6 +75,32 @@ for (const [name, platform] of [["an iPhone", "ios"], ["a narrow desktop window"
   });
 }
 
+test("the compact month follows the chosen day through a refresh and a shorter month", async () => {
+  const log: Call[] = [];
+  const events = [
+    { id: "planning", summary: "Planning", start: { date: "2026-08-31" }, end: { date: "2026-09-01" } },
+    { id: "review", summary: "Review", start: { date: "2026-09-30" }, end: { date: "2026-10-01" } },
+  ];
+  const app = await open("./testing/CalendarHarness.tsx", { modules: backend(log, events), platform: "linux",
+    width: 1100, height: 800, clock: { time: new Date(2026, 7, 31, 12) } });
+  await app.waitFor("id:calendar-view");
+  await app.setViewport(WIDTH, 874);
+  await app.waitFor("id:calendar-month-grid");
+  await app.waitFor("text:Planning");
+  await app.press("id:calendar-day-2026-08-30");
+  await app.waitFor("text:No events on this day.");
+  expect(app.shows("text:Planning")).toBe(false);
+  events.push({ id: "brief", summary: "Briefing", start: { date: "2026-08-31" }, end: { date: "2026-09-01" } });
+  await app.press("id:calendar-day-2026-08-31");
+  await app.waitFor("text:Briefing");
+  expect(app.accessibility("id:calendar-day-2026-08-31")?.label).toContain("2 events");
+  await app.press("id:calendar-next");
+  await app.waitFor("text:Review");
+  expect(app.accessibility("id:calendar-day-2026-09-30")?.selected).toBe(true);
+  expect(app.shows("text:Briefing")).toBe(false);
+  expect(writes(log)).toEqual([]);
+});
+
 test("a narrow page opens the week as its day", async () => {
   const log: Call[] = [];
   const app = await open("./testing/CalendarHarness.tsx", { modules: backend(log, [EVENT]), platform: "linux", width: 1100, height: 800 });
