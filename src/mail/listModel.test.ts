@@ -56,6 +56,17 @@ test("shift-click applies the endpoint's next state to the range", () => {
   expect(m.reachedIds(["a", "b"], "c")).toEqual(["c"]);
 });
 
+test("a page of checked messages keeps selection order without a list scan per id", () => {
+  let reads = 0;
+  const ids = Array.from({ length: 50 }, (_, i) => String(i));
+  const page = ids.map((id) => ({ get id() { reads++; return id; } }));
+  const listed = [...page, { id: "0" }];
+  const selected = m.summariesById(listed, ["49", "gone", ...ids]);
+  expect(reads).toBeLessThan(10 * page.length);
+  expect(selected).toEqual([page[49], ...page]);
+  expect(selected[1]).toBe(page[0]);
+});
+
 test("what survives an action in each view", () => {
   const survives = (key: string, action: string, raw = "", labels = false, source = "", r?: Summary) =>
     m.survivesAction(key, action, raw, labels, source, r);
