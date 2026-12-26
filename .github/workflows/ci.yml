@@ -88,6 +88,19 @@ jobs:
       # Keep the app build on the module's nsh-core: icon packages accept any
       # newer release, which does not compile beside it.
       - run: for d in .nsh/rust .nsh/rust-describe; do mkdir -p "$d"; cp ext/omamail-native/Cargo.lock "$d/"; done
+      # NSH and the native tests can share unoptimized dependencies in
+      # this job. Keep line numbers for failures and leave releases alone.
+      - name: Share Cargo builds between NSH and the native tests
+        run: |
+          mkdir -p .cargo
+          cat >> .cargo/config.toml <<'EOF'
+          [build]
+          target-dir = "target"
+
+          [profile.dev.package."*"]
+          opt-level = 0
+          debug = "line-tables-only"
+          EOF
       - run: nsh check
       - run: node scripts/check-keys.ts
       - run: node scripts/check-native-members.ts
