@@ -38,6 +38,32 @@ test("the views switch, and the agenda says when the range is empty", async () =
   await app.waitFor("text:No upcoming events in this date range.");
 });
 
+test("a month cell keeps its overflow and event count current on resize and refresh", async () => {
+  const log: Call[] = [];
+  const events = [
+    { id: "trip", summary: "Trip", start: { date: "2026-08-31" }, end: { date: "2026-09-02" } },
+    { id: "design", summary: "Design", start: { date: "2026-08-31" }, end: { date: "2026-09-01" } },
+    { id: "planning", summary: "Planning", start: { date: "2026-08-31" }, end: { date: "2026-09-01" } },
+  ];
+  const app = await open("./testing/CalendarHarness.tsx", { modules: backend(log, events), platform: "linux",
+    width: 1100, height: 800, clock: { time: new Date(2026, 7, 31, 12) } });
+  await app.waitFor("text:Trip");
+  // Six weeks leave room for the span but no chips in a short window.
+  await app.setViewport(1100, 560);
+  await app.waitFor("text:+2 more...");
+  expect(app.accessibility("id:calendar-day-2026-08-31")?.label).toContain("3 events");
+  expect(app.shows("text:Trip")).toBe(true);
+  await app.setViewport(1100, 1100);
+  await app.waitFor("text:Planning");
+  expect(app.shows("text:Design")).toBe(true);
+  expect(app.shows("text:+2 more...")).toBe(false);
+  events.pop();
+  await app.press("id:calendar-today");
+  await app.waitUntil(() => app.accessibility("id:calendar-day-2026-08-31")?.label?.endsWith(" · 2 events") === true);
+  expect(app.shows("text:Planning")).toBe(false);
+  expect(writes(log)).toEqual([]);
+});
+
 test("c opens the editor, and only Create event writes", async () => {
   const { app, log } = await openCalendar();
   await app.waitFor("text:Design review");
