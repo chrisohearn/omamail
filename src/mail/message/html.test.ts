@@ -170,6 +170,20 @@ test("plain text: markers and addresses become links, nothing becomes markup", (
   expect(noLinks.blocks[0]).toEqual({ type: "paragraph", content: [{ type: "text", text: "[image 2]" }] });
 });
 
+test("plain text keeps links at the start of consecutive lines and paragraphs", () => {
+  const text = "https://example.com/notes\r\n[image 2]\r \u200b\t\rhttps://example.org/b";
+  const link = (url: string) => ({ type: "link", url, content: [{ type: "text", text: url }] });
+  const marker = { type: "text", text: "[image 2]" };
+  const first = link("https://example.com/notes");
+  expect(html.plainDocument(text, true).blocks).toEqual([
+    { type: "paragraph", content: [first, { type: "break" }, { type: "link", url: "omarchy-image:2", content: [marker] }] },
+    { type: "paragraph", content: [link("https://example.org/b")] },
+  ]);
+  expect(html.plainDocument(text, false).blocks[0]).toEqual({
+    type: "paragraph", content: [first, { type: "break" }, marker],
+  });
+});
+
 test("readable text drops what draws nothing", () => {
   const padded = "Lead sentence.\n\n͏ ­͏  ­͏\n ­͏\n\nBody.";
   expect(html.readableText(padded)).toBe("Lead sentence.\n\nBody.");

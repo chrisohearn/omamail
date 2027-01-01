@@ -273,7 +273,7 @@ export function Body(props: BodyProps) {
   const plain = computed(() => {
     if (mode() !== "plain") return null;
     // Markers only mean pictures when the text was made from the HTML.
-    return Html.plainDocument(Html.readableText(reader.body().text), reader.body().source === "html");
+    return Html.plainDocument(reader.body().text, reader.body().source === "html");
   });
   const styles = computed<TextViewStyles>(() => {
     const s = size();

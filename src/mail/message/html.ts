@@ -977,9 +977,9 @@ const IMAGE_MARKER = /\[image (\d+)\]/g;
 // A link the plain text draws itself: http(s) as typed.
 const BARE_URL = /\bhttps?:\/\/[^\s<>"' ]+[^\s<>"'.,;:!?)\]} ]/gi;
 
-function lineInlines(line: string, linkImages: boolean): TextViewInline[] {
+function lineInlines(line: string, linkImages: boolean, pattern: RegExp): TextViewInline[] {
   const out: TextViewInline[] = [];
-  const pattern = new RegExp(IMAGE_MARKER.source + "|" + BARE_URL.source, "gi");
+  pattern.lastIndex = 0;
   let last = 0;
   let match: RegExpExecArray | null;
   while ((match = pattern.exec(line)) !== null) {
@@ -1003,12 +1003,13 @@ function lineInlines(line: string, linkImages: boolean): TextViewInline[] {
 export function plainDocument(text: unknown, linkImages = true): TextViewDocument {
   const body = readableText(text);
   if (body === "") return { blocks: [] };
+  const pattern = new RegExp(IMAGE_MARKER.source + "|" + BARE_URL.source, "gi");
   const blocks: TextViewBlock[] = [];
   for (const paragraph of body.split(/\n{2,}/)) {
     const content: TextViewInline[] = [];
     paragraph.split("\n").forEach((line, i) => {
       if (i > 0) content.push({ type: "break" });
-      content.push(...lineInlines(line, linkImages));
+      content.push(...lineInlines(line, linkImages, pattern));
     });
     if (content.length > 0) blocks.push({ type: "paragraph", content });
   }
