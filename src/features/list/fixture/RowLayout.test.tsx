@@ -15,11 +15,13 @@ const right = (b: Box) => (b ? b.x + b.width : NaN);
 async function drawn(app: App): Promise<boolean> {
   try {
     await app.screenshot();
-    return true;
   } catch (error) {
     if (!String((error as Error).message).includes("real platform")) throw error;
     return false;
   }
+  // Only a drawn layout needs time to settle before measuring it.
+  await app.wait(600);
+  return true;
 }
 
 async function openFixture(theme: string, size: string, many?: string, wide = false) {
@@ -28,7 +30,6 @@ async function openFixture(theme: string, size: string, many?: string, wide = fa
   if (wide) storage["listFixture.wide"] = "1";
   const app = await open("./ListFixture.tsx", { platform: "macos", storage, width: wide ? 600 : 460, height: 620 });
   await app.waitFor(many === "cjk" ? "text:王小明" : many === "unified" ? "text:Northwind Traders shared vendor-contracts mailbox" : "text:Ada Lovelace");
-  await app.wait(600);
   return app;
 }
 

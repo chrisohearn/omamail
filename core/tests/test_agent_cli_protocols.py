@@ -164,7 +164,11 @@ from pathlib import Path
 import json
 with (Path(os.environ['HOME'])/'synthetic-cli-argv.json').open('w') as args: json.dump(sys.argv,args)
 with (Path(os.environ['HOME'])/'synthetic-cli-errors.log').open('w') as errors, (Path(os.environ['HOME'])/'synthetic-cli-events.log').open('w') as events:
-    extra = ['-c', 'model_catalog_json='+json.dumps(str(Path(os.environ['HOME'])/'model-catalog.json'))] if (Path(os.environ['HOME'])/'model-catalog.json').exists() else []
+    # Offline runs can spend ten seconds flushing analytics on each CLI exit.
+    extra = ['-c', 'analytics.enabled=false']
+    catalog = Path(os.environ['HOME'])/'model-catalog.json'
+    if catalog.exists():
+        extra.extend(['-c', 'model_catalog_json='+json.dumps(str(catalog))])
     child=subprocess.Popen(['''+repr(str(Path(executable).resolve()))+''']+sys.argv[1:]+extra,stdin=sys.stdin,stdout=subprocess.PIPE,stderr=errors,text=True)
     for line in child.stdout:
         events.write(line);events.flush();sys.stdout.write(line);sys.stdout.flush()

@@ -145,10 +145,19 @@ test("suggested events: what was found and how it reads", () => {
   const day = new Date(2026, 8, 12).getTime();
   expect(e.suggestionWhen({ startMs: day, endMs: day + 86400000, allDay: true }, thisYear)).toBe("Sat 12 Sep (all day)");
   expect(e.suggestionWhen({ startMs: day, endMs: day + 2 * 86400000, allDay: true }, thisYear)).toBe("Sat 12 Sep – Sun 13 Sep (all day)");
-  expect(e.suggestionWhen({ startMs: sep12, endMs: sep12 + 3600000 }, new Date(2027, 0, 1).getTime())).toBe("Sat 12 Sep 2026, 19:00–20:00");
-  const late = e.eventPrefill({ title: "Party", startMs: sep12, endMs: sep12 + 5 * 3600000, notes: "Bring wine" });
-  expect(new Date(late.endMs).getHours()).toBe(23);
-  expect(late.description).toBe("Bring wine\n\nThe message has it ending Sun 13 Sep, 00:00.");
-  const twoDays = e.eventPrefill({ title: "Offsite", startMs: new Date(2026, 9, 2).getTime(), endMs: new Date(2026, 9, 4).getTime(), allDay: true });
-  expect(twoDays.description).toBe("All day through Sat 3 Oct, as the message put it.");
+  const nextYear = new Date(2027, 0, 1).getTime();
+  expect(e.suggestionWhen({ startMs: sep12, endMs: sep12 + 3600000 }, nextYear)).toBe("Sat 12 Sep 2026, 19:00–20:00");
+  const previousNow = Date.now;
+  try {
+    for (const [now, year] of [[thisYear, ""], [nextYear, " 2026"]] as const) {
+      Date.now = () => now;
+      const late = e.eventPrefill({ title: "Party", startMs: sep12, endMs: sep12 + 5 * 3600000, notes: "Bring wine" });
+      expect(new Date(late.endMs).getHours()).toBe(23);
+      expect(late.description).toBe(`Bring wine\n\nThe message has it ending Sun 13 Sep${year}, 00:00.`);
+      const twoDays = e.eventPrefill({ title: "Offsite", startMs: new Date(2026, 9, 2).getTime(), endMs: new Date(2026, 9, 4).getTime(), allDay: true });
+      expect(twoDays.description).toBe(`All day through Sat 3 Oct${year}, as the message put it.`);
+    }
+  } finally {
+    Date.now = previousNow;
+  }
 });
