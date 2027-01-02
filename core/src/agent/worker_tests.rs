@@ -87,6 +87,28 @@ async fn wire_and_unterminated_event_are_bounded() {
     );
 }
 
+// The worker reaps the leader. The kernel may still be finishing its descendants.
+async fn assert_descendant_stopped(pid_file: &std::path::Path) {
+    let pid: i32 = std::fs::read_to_string(pid_file).unwrap().parse().unwrap();
+    assert!(pid > 0);
+    tokio::time::timeout(Duration::from_secs(1), async {
+        // Signal zero checks existence without sending a signal.
+        while unsafe { libc::kill(pid, 0) } == 0 {
+            // An exited orphan can remain a zombie until its new parent reaps it.
+            #[cfg(target_os = "linux")]
+            if std::fs::read_to_string(format!("/proc/{pid}/stat"))
+                .is_ok_and(|stat| stat.split_whitespace().nth(2) == Some("Z"))
+            {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        assert_eq!(io::Error::last_os_error().raw_os_error(), Some(libc::ESRCH));
+    })
+    .await
+    .expect("group descendant still running");
+}
+
 #[tokio::test]
 async fn cancellation_and_deadline_kill_process_group() {
     for cancel in [false, true] {
@@ -139,14 +161,8 @@ async fn cancellation_and_deadline_kill_process_group() {
                 Some("The AI request reached its one-hour limit.")
             );
         }
+        assert_descendant_stopped(&pidpath).await;
         assert!(start.elapsed() < Duration::from_secs(15));
-        let pid = std::fs::read_to_string(pidpath).unwrap();
-        tokio::time::sleep(Duration::from_millis(30)).await;
-        let status = std::fs::read_to_string(format!("/proc/{pid}/stat"));
-        assert!(
-            status.is_err() || status.unwrap().split_whitespace().nth(2) == Some("Z"),
-            "group descendant still running"
-        );
         std::fs::remove_dir_all(folder).unwrap();
     }
 }
@@ -185,10 +201,7 @@ print(json.dumps({{'type':'result','subtype':'success','result':'Done'}}))
     assert_eq!(outcome.failure, None);
     assert!(start.elapsed() >= Duration::from_millis(200));
     assert_eq!(std::fs::read_to_string(term).unwrap(), "terminated");
-    let pid = std::fs::read_to_string(ready).unwrap();
-    tokio::time::sleep(Duration::from_millis(30)).await;
-    let status = std::fs::read_to_string(format!("/proc/{pid}/stat"));
-    assert!(status.is_err() || status.unwrap().split_whitespace().nth(2) == Some("Z"));
+    assert_descendant_stopped(&ready).await;
     std::fs::remove_dir_all(folder).unwrap();
 }
 

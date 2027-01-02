@@ -25,13 +25,16 @@ fn omamail(args: &[&str]) -> Output {
 
 #[test]
 fn version_commands_have_stable_machine_readable_output() {
-    let plain = omamail(&["--version"]);
-    assert!(plain.status.success());
-    assert_eq!(
-        plain.stdout,
-        format!("omamail {}\n", env!("CARGO_PKG_VERSION")).as_bytes()
-    );
-    assert!(plain.stderr.is_empty());
+    for arg in ["--version", "version"] {
+        let plain = omamail(&[arg]);
+        assert!(plain.status.success(), "{arg}");
+        assert_eq!(
+            plain.stdout,
+            format!("omamail {}\n", env!("CARGO_PKG_VERSION")).as_bytes(),
+            "{arg}"
+        );
+        assert!(plain.stderr.is_empty(), "{arg}");
+    }
 
     let json = omamail(&["version", "--json"]);
     assert!(json.status.success());
